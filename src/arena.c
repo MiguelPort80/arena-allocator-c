@@ -1,4 +1,5 @@
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -8,8 +9,9 @@ typedef struct{
 	void *base;
 	//tamanho da arena
 	size_t size;
-	//quantidade de memoria usada
+	//posição atual da alocação
 	size_t offset;
+	//quantidade de memoria usada
 	size_t commited;
 } Arena;
 
@@ -26,9 +28,9 @@ typedef struct {
 
 //DEFINES
 
-//T = tipo | n = qtd de elementos | a = Allocator
+//T = tipo | n = qtd de elementos | a = Allocator  || Macro para uma função que aloca memória
 #define make(T, n, a) ((T *) ((a).alloc(sizeof(T) * n, (a).context)))
-// s = tamanho | p = ponteiro | a = Allocator
+// s = tamanho | p = ponteiro | a = Allocator || Macro para uma função que libera memória
 #define release(s,p,a) ((a).free(s,p, (a).context))
 
 #define DEFAULT_ALIGNMENT (2 * sizeof(void *))
@@ -36,8 +38,78 @@ typedef struct {
 //isso é um compound literal, tipo um construtor em uma linguagem POO, ele apenas inicializa o Allocator diretamente
 #define arena_alloc_init(a) (Allocator){arena_alloc,arena_free, a}
 
-//temos aqui um macro para vericar se um número é potencia de dois, usando bit shift com o operador AND para comparar os binários já que toda potencia de dois possúi 1 em sua composição
+//temos aqui um macro para vericar se um número é potencia de dois, usando bit shift com o operador AND para comparar os binários já que toda potencia de dois possúi 1 em sua composição e potencia de dois é útil para calcular memória
 #define is_power_of_two(x) ((x != 0) && ((x & ( x - 1)) == 0 ))
+
+
+//Recebe um valor de endereço de memória e ajusta esse endereço para que ele fique alinhado a determindado valor. quero morrer 
+uintptr_t align_forward(uintptr_t ptr, size_t alignment){
+	//p = endereço que será ajustado | a = alinhamento desejado | modulo = quanto o endereço está desalinhado
+	uintptr_t p,a, modulo;
+	if(!is_power_of_two(alignment))
+		return 0;
+	
+
+	p = ptr;
+	a = (uintptr_t) alignment;
+	//calculamos o resto da divisão do endereço pelo alinhamento
+	//mesma coisa de fazer: modulo = p % a;
+	modulo = p & (a - 1);
+
+	//se o modulo for diferente de zero, precisamos avançar o endereço até o próximo alignment que for múltiplo de dois
+	if(modulo)
+		p += a - modulo;
+
+
+	return p;
+}
+
+void *arena_alloc_aligned(Arena *a, size_t size, size_t alignment){
+	//calcula a posição atual do endereço de memória, estamos descobrindo onde a próxima alocação começaria.
+	uintptr_t curr_ptr = (uintptr_t) a->base + (uintptr_t) a->offset;
+	//alinha o endereço para o próximo endereço multiplo de dois e usa o alinhamento solicitado
+	uintptr_t offset = align_forward(curr_ptr, alignment);
+	//offset representa uma posição relativa ao começo do bloco de memória da arena
+	offset -= (uintptr_t)a->base;
+
+	//Verifica se existe espaço suficiente
+	if(offset + size > a->size)
+		return 0;
+
+	//atualizando a memória alocada
+	a->commited += size;
+	//obtendo o ponteiro da alocação
+	void *ptr = (uint8_t *) a->base + offset;
+   	a->offset = offset + size;
+
+	return ptr;
+}
+
+//estou tão cansado, queria dormir o dia todo, o tempo todo
+//para não ter que lembrar quem sou eu
+
+void *arena_alloc(size_t size, void *context){
+	if(!size)
+		return 0;
+
+	return arena_alloc_aligned((Arena *) context, size, DEFAULT_ALIGNMENT);
+}
+
+//Não faz nada (igual eu)
+void arena_free(size_t size, void *ptr, void *context){
+	(void)ptr; (void)size; (void) context;
+}
+
+void arena_free_all(void *context){
+	Arena *a = context;
+	a->offset = 0;
+	a->commited = 0;
+}
+
+Arena arena_init(void *buffer, size_t size) {
+	return (Arena){.base = buffer, .size = size};
+}
+
 
 
 int main(void){
