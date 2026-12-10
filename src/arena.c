@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 
 typedef struct{
@@ -113,11 +114,50 @@ Arena arena_init(void *buffer, size_t size) {
 	return (Arena){.base = buffer, .size = size};
 }
 
+void arena_debug_print(Arena *arena){
+	size_t bar_width = 40;
+
+	printf("\n============= ARENA DEBUG ==============\n\n");
+
+	printf("Capacity:	%zu Bytes\n", arena->size);
+	printf("Used:		%zu Bytes\n", arena->offset);
+	printf("Free:		%zu Bytes\n", arena->size - arena->offset);
+
+	printf("\n[");
+
+    for (size_t i = 0; i < bar_width; i++) {
+        if (i < (arena->offset * bar_width) / arena->size)
+            printf("#");
+        else
+            printf(".");
+    }
+
+    printf("]\n\n");
+
+}
+
+int realloc_arena(Arena *arena){
+	size_t size = arena->size * 2;
+	void *new_buffer = malloc(size);
+			
+	if(new_buffer == NULL)
+		return 1;
+
+	memcpy(new_buffer, arena->base, arena->offset);
+
+	free(arena->base);
+
+	arena->base = new_buffer;
+	arena->size = size;
+
+	return 0;
+}
+
 
 
 int main(void){
 	
-	size_t size = 1024 * 1024 * 64;
+	size_t size = 1024 * 2;
 	void *buffer = malloc(size);
 	Arena arena = arena_init(buffer, size);
 	Allocator allocator = arena_alloc_init(&arena);
@@ -131,7 +171,16 @@ int main(void){
 	for (int i = 0; i < 23; i += 1)  y[i] = (size_t)i;
 	for (int i = 0; i < 69; i += 1)  z[i] = (char)i + '!';
 
+	arena_debug_print(&arena);
+	realloc_arena(&arena);
+
+	int *w = make(int, 200, allocator);
+	for (int i = 0; i < 200; i += 1) w[i] = i;
+
+	arena_debug_print(&arena);
 	arena_free_all(&arena);
+	buffer = arena.base;
+	release(arena.size,buffer,allocator); 
 	free(buffer);
 
 	return 0;
