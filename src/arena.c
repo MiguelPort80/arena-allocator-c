@@ -100,9 +100,12 @@ void arena_free(size_t size, void *ptr, void *context){
 	(void)ptr; (void)size; (void) context;
 }
 
+//libera o espaço de memoria da arena inteira
 void arena_free_all(void *context){
 	Arena *a = context;
+	//offset colocado em zero para reutilizarmos o espaço já previamente alocado para colocar novas variáveis
 	a->offset = 0;
+	//commited em zero para "zerarmos" o tanto de memória usada
 	a->commited = 0;
 }
 
@@ -114,6 +117,22 @@ Arena arena_init(void *buffer, size_t size) {
 
 int main(void){
 	
+	size_t size = 1024 * 1024 * 64;
+	void *buffer = malloc(size);
+	Arena arena = arena_init(buffer, size);
+	Allocator allocator = arena_alloc_init(&arena);
+
+	int *x = make(int,420, allocator); 
+	size_t *y = make(size_t, 23, allocator);
+	char *z = make(char, 69, allocator);
+
+
+	for (int i = 0; i < 420; i += 1) x[i] = i;
+	for (int i = 0; i < 23; i += 1)  y[i] = (size_t)i;
+	for (int i = 0; i < 69; i += 1)  z[i] = (char)i + '!';
+
+	arena_free_all(&arena);
+	free(buffer);
 
 	return 0;
 }
