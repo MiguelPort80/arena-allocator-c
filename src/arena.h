@@ -1,3 +1,5 @@
+#ifndef ARENA_H
+#define ARENA_H
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -42,6 +44,23 @@ typedef struct {
 //temos aqui um macro para vericar se um número é potencia de dois, usando bit shift com o operador AND para comparar os binários já que toda potencia de dois possúi 1 em sua composição e potencia de dois é útil para calcular memória
 #define is_power_of_two(x) ((x != 0) && ((x & ( x - 1)) == 0 ))
 
+//PROTOTYPES
+uintptr_t align_forward(uintptr_t ptr, size_t alignment);
+
+void *arena_alloc_aligned(Arena *a, size_t size, size_t alignment);
+
+void *arena_alloc(size_t size, void *context);
+
+void arena_free_all(void *context);
+
+Arena arena_init(void *buffer, size_t size);
+
+void arena_debug_print(Arena *arena);
+
+int realloc_arena(Arena *arena);
+
+
+#ifdef ARENA_IMPLEMENTATION
 
 //Recebe um valor de endereço de memória e ajusta esse endereço para que ele fique alinhado a determindado valor. quero morrer 
 uintptr_t align_forward(uintptr_t ptr, size_t alignment){
@@ -65,6 +84,7 @@ uintptr_t align_forward(uintptr_t ptr, size_t alignment){
 	return p;
 }
 
+//aloca a arena na memória de forma alinhada para que os valores fiquem próximos uns dos outros
 void *arena_alloc_aligned(Arena *a, size_t size, size_t alignment){
 	//calcula a posição atual do endereço de memória, estamos descobrindo onde a próxima alocação começaria.
 	uintptr_t curr_ptr = (uintptr_t) a->base + (uintptr_t) a->offset;
@@ -88,7 +108,7 @@ void *arena_alloc_aligned(Arena *a, size_t size, size_t alignment){
 
 //estou tão cansado, queria dormir o dia todo, o tempo todo
 //para não ter que lembrar quem sou eu
-
+//Aloca a arena usando o alloc_aligned
 void *arena_alloc(size_t size, void *context){
 	if(!size)
 		return 0;
@@ -110,10 +130,12 @@ void arena_free_all(void *context){
 	a->commited = 0;
 }
 
+//inicializa a arena
 Arena arena_init(void *buffer, size_t size) {
 	return (Arena){.base = buffer, .size = size};
 }
 
+//imprime na tela informações sobre arena, é útil para debug somente não usar em produção
 void arena_debug_print(Arena *arena){
 	size_t bar_width = 40;
 
@@ -136,6 +158,7 @@ void arena_debug_print(Arena *arena){
 
 }
 
+//função para realocar a arena, poderia ser melhor btw
 int realloc_arena(Arena *arena){
 	size_t size = arena->size * 2;
 	void *new_buffer = malloc(size);
@@ -154,34 +177,5 @@ int realloc_arena(Arena *arena){
 }
 
 
-
-int main(void){
-	
-	size_t size = 1024 * 2;
-	void *buffer = malloc(size);
-	Arena arena = arena_init(buffer, size);
-	Allocator allocator = arena_alloc_init(&arena);
-
-	int *x = make(int,420, allocator); 
-	size_t *y = make(size_t, 23, allocator);
-	char *z = make(char, 69, allocator);
-
-
-	for (int i = 0; i < 420; i += 1) x[i] = i;
-	for (int i = 0; i < 23; i += 1)  y[i] = (size_t)i;
-	for (int i = 0; i < 69; i += 1)  z[i] = (char)i + '!';
-
-	arena_debug_print(&arena);
-	realloc_arena(&arena);
-
-	int *w = make(int, 200, allocator);
-	for (int i = 0; i < 200; i += 1) w[i] = i;
-
-	arena_debug_print(&arena);
-	arena_free_all(&arena);
-	buffer = arena.base;
-	release(arena.size,buffer,allocator); 
-	free(buffer);
-
-	return 0;
-}
+#endif
+#endif
